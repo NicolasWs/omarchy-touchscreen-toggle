@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "nicow.touchscreen",
+  "name": "Touchscreen",
+  "version": "1.0.0",
+  "author": "nicow",
+  "description": "Toggle the touchscreen (ELAN2514 IRQ-storm workaround)",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "barWidget": {
+    "displayName": "Touchscreen",
+    "description": "Toggle the touchscreen on or off from the bar",
+    "category": "Tools",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

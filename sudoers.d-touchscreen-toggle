@@ -1,0 +1,3 @@
+# Passwordless access for the touchscreen toggle helper (Omarchy bar widget).
+# Replace nicow with your username, or let install.sh do it.
+nicow ALL=(root) NOPASSWD: /usr/local/bin/touchscreen-ctl
