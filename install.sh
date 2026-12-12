@@ -10,38 +10,55 @@ fi
 
 REAL_USER=${SUDO_USER:?SUDO_USER not set — run via sudo/pkexec from your session}
 REAL_HOME=$(getent passwd "$REAL_USER" | cut -d: -f6)
+SRC=$(cd "$(dirname "$0")" && pwd)
 
 echo "==> Installing touchscreen-ctl to /usr/local/bin"
-install -m 755 "$(dirname "$0")/touchscreen-ctl" /usr/local/bin/touchscreen-ctl
+install -m 755 "$SRC/touchscreen-ctl" /usr/local/bin/touchscreen-ctl
 
 echo "==> Adding passwordless sudo rule for touchscreen-ctl (user: $REAL_USER)"
-printf '%s ALL=(root) NOPASSWD: /usr/local/bin/touchscreen-ctl\n' "$REAL_USER" \
-  > /etc/sudoers.d/touchscreen-toggle
-chmod 440 /etc/sudoers.d/touchscreen-toggle
-visudo -c -f /etc/sudoers.d/touchscreen-toggle
+# Stage the fragment in a root-owned directory and validate it before it can
+# affect sudo policy, so a failed install never leaves invalid policy active.
+STAGE=$(mktemp /run/touchscreen-sudoers.XXXXXX)
+printf '%s ALL=(root) NOPASSWD: /usr/local/bin/touchscreen-ctl\n' "$REAL_USER" > "$STAGE"
+chmod 600 "$STAGE"
+if ! visudo -cf "$STAGE"; then
+  rm -f "$STAGE"
+  echo "Generated sudoers fragment failed validation; sudo policy left untouched." >&2
+  exit 1
+fi
+install -m 440 -o root -g root "$STAGE" /etc/sudoers.d/touchscreen-toggle
+rm -f "$STAGE"
+visudo -c -q -f /etc/sudoers.d/touchscreen-toggle
 
-echo "==> Installing the Omarchy bar widget"
-install -d "$REAL_HOME/.config/omarchy/plugins/nicow.touchscreen/i18n"
-install -m 644 "$(dirname "$0")/plugin/manifest.json" \
-  "$REAL_HOME/.config/omarchy/plugins/nicow.touchscreen/manifest.json"
-install -m 644 "$(dirname "$0")/plugin/BarWidget.qml" \
-  "$REAL_HOME/.config/omarchy/plugins/nicow.touchscreen/BarWidget.qml"
-install -m 644 "$(dirname "$0")/plugin/i18n/en.json" \
-  "$REAL_HOME/.config/omarchy/plugins/nicow.touchscreen/i18n/en.json"
-chown -R "$REAL_USER:$REAL_USER" "$REAL_HOME/.config/omarchy/plugins/nicow.touchscreen"
+# Everything below touches the user's home, so it runs as the session user —
+# never as root following user-controlled paths.
+echo "==> Installing the Omarchy bar widget and 'touchscreen' command (as $REAL_USER)"
+runuser -u "$REAL_USER" -- bash -s "$SRC" <<'USER_PART'
+set -euo pipefail
+SRC="$1"
 
-echo "==> Adding the 'touchscreen' command"
-install -d -o "$REAL_USER" -g "$REAL_USER" "$REAL_HOME/.local/bin"
-cat > "$REAL_HOME/.local/bin/touchscreen" <<'WRAPPER'
+rm -rf "$HOME/.config/omarchy/plugins/nicow.touchscreen"
+mkdir -p "$HOME/.config/omarchy/plugins/nicow.touchscreen/i18n"
+install -m 644 "$SRC/plugin/manifest.json" \
+  "$HOME/.config/omarchy/plugins/nicow.touchscreen/manifest.json"
+install -m 644 "$SRC/plugin/BarWidget.qml" \
+  "$HOME/.config/omarchy/plugins/nicow.touchscreen/BarWidget.qml"
+install -m 644 "$SRC/plugin/i18n/en.json" \
+  "$HOME/.config/omarchy/plugins/nicow.touchscreen/i18n/en.json"
+
+mkdir -p "$HOME/.local/bin"
+cat > "$HOME/.local/bin/touchscreen" <<'WRAPPER'
 #!/bin/bash
 # Toggle the touchscreen (ELAN2514 IRQ-storm workaround on OmniBook X Flip).
 exec sudo -n /usr/local/bin/touchscreen-ctl "${1:-toggle}"
 WRAPPER
-chmod 755 "$REAL_HOME/.local/bin/touchscreen"
-chown "$REAL_USER:$REAL_USER" "$REAL_HOME/.local/bin/touchscreen"
+chmod 755 "$HOME/.local/bin/touchscreen"
 
-echo "==> Putting the widget on the bar"
-sudo -u "$REAL_USER" omarchy bar put nicow.touchscreen --section right || \
-  echo "    (add it later with: omarchy bar put nicow.touchscreen --section right)"
+# State file location used by versions before 1.1; no longer needed.
+rm -f "${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/touchscreen.state"
+
+omarchy bar put nicow.touchscreen --section right \
+  || echo "    (add it later with: omarchy bar put nicow.touchscreen --section right)"
+USER_PART
 
 echo "Done. Touch stays on; toggle with 'touchscreen' or the bar widget."

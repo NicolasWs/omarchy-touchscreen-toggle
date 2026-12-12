@@ -12,8 +12,9 @@ BarWidget {
   implicitHeight: button.implicitHeight
 
   // The touchscreen-ctl helper mirrors its state here on every change;
-  // watching the file beats polling and catches CLI toggles too.
-  property string statePath: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/omarchy/touchscreen.state"
+  // watching the file beats polling and catches CLI toggles too. The file
+  // lives in root-owned /run and disappears on reboot (touch defaults to on).
+  property string statePath: "/run/touchscreen-ctl.state"
   property bool touchOn: true
 
   Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }

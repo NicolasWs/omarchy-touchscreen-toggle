@@ -39,7 +39,7 @@ toggle you can also use opportunistically to save battery.
 
 | Piece | What it does |
 |-------|--------------|
-| `touchscreen-ctl` | Root helper: `on`, `off`, `toggle`, `status`. Unbinds/binds the touchscreen's i2c-hid driver and mirrors the state to `~/.local/state/omarchy/touchscreen.state`. |
+| `touchscreen-ctl` | Root helper: `on`, `off`, `toggle`, `status`. Unbinds/binds the touchscreen's i2c-hid driver and mirrors the state to the root-owned, world-readable `/run/touchscreen-ctl.state`. |
 | `sudoers.d-touchscreen-toggle` | Narrow passwordless-sudo rule for exactly that helper, so the widget and the `touchscreen` command work without prompts. |
 | `plugin/` | An [Omarchy shell](https://omarchy.org/) bar widget (`nicow.touchscreen`): a tap-hand icon, bright when touch is on, dimmed when off, click to toggle. Watches the state file, so it follows CLI toggles too. |
 
@@ -83,6 +83,19 @@ sudo TOUCH_DEVICE=i2c-XXXX:00 /usr/local/bin/touchscreen-ctl off
 ```bash
 sudo ./uninstall.sh
 ```
+
+## Security notes
+
+- The passwordless sudo rule whitelists exactly one script (`touchscreen-ctl`).
+  `install.sh` writes the fragment to a root-owned staging file in `/run` and
+  validates it with `visudo -c` **before** publishing it to `/etc/sudoers.d/`,
+  so a failed install never leaves invalid sudo policy behind.
+- `install.sh` and `uninstall.sh` perform all home-directory operations (bar
+  widget, `~/.local/bin/touchscreen`, `shell.json` edit) as the invoking user,
+  never as root following user-controlled paths.
+- The privileged helper keeps its state in root-owned `/run` (`/run/touchscreen-ctl.state`,
+  mode 644) rather than inside the user's home; it lives on tmpfs, so touch
+  defaults to **on** after a reboot — matching the driver being bound again.
 
 ## References
 

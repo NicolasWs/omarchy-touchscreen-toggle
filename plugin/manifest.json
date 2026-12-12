@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "nicow.touchscreen",
   "name": "Touchscreen",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "nicow",
   "description": "Toggle the touchscreen (ELAN2514 IRQ-storm workaround)",
   "kinds": ["bar-widget"],
