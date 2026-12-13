@@ -96,6 +96,10 @@ sudo ./uninstall.sh
 - The privileged helper keeps its state in root-owned `/run` (`/run/touchscreen-ctl.state`,
   mode 644) rather than inside the user's home; it lives on tmpfs, so touch
   defaults to **on** after a reboot — matching the driver being bound again.
+- Upgrades are safe: the new plugin files are staged first and swapped in with
+  a rename, so a failed copy can't leave a half-updated widget. If your local
+  plugin or `touchscreen` wrapper edits differ from the release, they are
+  backed up (`*.bak.<timestamp>`) instead of being overwritten.
 
 ## References
 

@@ -36,22 +36,59 @@ echo "==> Installing the Omarchy bar widget and 'touchscreen' command (as $REAL_
 runuser -u "$REAL_USER" -- bash -s "$SRC" <<'USER_PART'
 set -euo pipefail
 SRC="$1"
+PLUGIN_DIR="$HOME/.config/omarchy/plugins/nicow.touchscreen"
+STAMP=$(date +%Y%m%d%H%M%S)
 
-rm -rf "$HOME/.config/omarchy/plugins/nicow.touchscreen"
-mkdir -p "$HOME/.config/omarchy/plugins/nicow.touchscreen/i18n"
-install -m 644 "$SRC/plugin/manifest.json" \
-  "$HOME/.config/omarchy/plugins/nicow.touchscreen/manifest.json"
-install -m 644 "$SRC/plugin/BarWidget.qml" \
-  "$HOME/.config/omarchy/plugins/nicow.touchscreen/BarWidget.qml"
-install -m 644 "$SRC/plugin/i18n/en.json" \
-  "$HOME/.config/omarchy/plugins/nicow.touchscreen/i18n/en.json"
+# Stage the new files on the same filesystem, so the swap below is a rename
+# and a failed copy can never leave a half-updated plugin behind.
+mkdir -p "${PLUGIN_DIR%/*}"
+STAGE=$(mktemp -d "${PLUGIN_DIR%/*}/.nicow.touchscreen.stage.XXXXXX")
+mkdir -p "$STAGE/i18n"
+install -m 644 "$SRC/plugin/manifest.json" "$STAGE/manifest.json"
+install -m 644 "$SRC/plugin/BarWidget.qml" "$STAGE/BarWidget.qml"
+install -m 644 "$SRC/plugin/i18n/en.json" "$STAGE/i18n/en.json"
 
-mkdir -p "$HOME/.local/bin"
-cat > "$HOME/.local/bin/touchscreen" <<'WRAPPER'
+cat > "$STAGE/touchscreen" <<'WRAPPER'
 #!/bin/bash
 # Toggle the touchscreen (ELAN2514 IRQ-storm workaround on OmniBook X Flip).
 exec sudo -n /usr/local/bin/touchscreen-ctl "${1:-toggle}"
 WRAPPER
+
+# Preserve local changes instead of silently overwriting them.
+if [ -f "$PLUGIN_DIR/manifest.json" ] || [ -f "$PLUGIN_DIR/BarWidget.qml" ]; then
+  for f in manifest.json BarWidget.qml i18n/en.json; do
+    if [ -f "$PLUGIN_DIR/$f" ] && ! cmp -s "$PLUGIN_DIR/$f" "$STAGE/$f"; then
+      backup="${PLUGIN_DIR}.bak.$STAMP"
+      cp -a "$PLUGIN_DIR" "$backup"
+      echo "    Local plugin edits backed up to: $backup"
+      break
+    fi
+  done
+fi
+if [ -f "$HOME/.local/bin/touchscreen" ] && \
+   ! cmp -s "$HOME/.local/bin/touchscreen" "$STAGE/touchscreen"; then
+  cp -a "$HOME/.local/bin/touchscreen" "$HOME/.local/bin/touchscreen.bak.$STAMP"
+  echo "    Existing 'touchscreen' command backed up to: touchscreen.bak.$STAMP"
+fi
+
+# Swap the staged tree into place; restore the old one if the rename fails.
+OLD=""
+if [ -d "$PLUGIN_DIR" ]; then
+  OLD="${PLUGIN_DIR}.old.$STAMP"
+  mv "$PLUGIN_DIR" "$OLD"
+fi
+if mv "$STAGE" "$PLUGIN_DIR"; then
+  [ -n "$OLD" ] && rm -rf "$OLD"
+else
+  rm -rf "$STAGE"
+  if [ -n "$OLD" ]; then mv "$OLD" "$PLUGIN_DIR"; fi
+  echo "    Plugin update failed; previous installation restored." >&2
+  exit 1
+fi
+
+mkdir -p "$HOME/.local/bin"
+# The wrapper was staged inside the plugin tree; move it to its final place.
+mv "$PLUGIN_DIR/touchscreen" "$HOME/.local/bin/touchscreen"
 chmod 755 "$HOME/.local/bin/touchscreen"
 
 # State file location used by versions before 1.1; no longer needed.

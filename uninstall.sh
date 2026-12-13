@@ -29,8 +29,10 @@ else
   echo "    jq not found: remove 'nicow.touchscreen' from the bar by hand"
   echo "    (bar right-click settings, or edit ~/.config/omarchy/shell.json)."
 fi
-rm -rf "$HOME/.config/omarchy/plugins/nicow.touchscreen"
-rm -f "$HOME/.local/bin/touchscreen"
+rm -rf "$HOME/.config/omarchy/plugins/nicow.touchscreen" \
+       "$HOME/.config/omarchy/plugins/"nicow.touchscreen.bak.* \
+       "$HOME/.config/omarchy/plugins/"nicow.touchscreen.old.* 2>/dev/null || true
+rm -f "$HOME/.local/bin/touchscreen" "$HOME/.local/bin/"touchscreen.bak.* 2>/dev/null || true
 # State file location used by versions before 1.1.
 rm -f "${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/touchscreen.state"
 USER_PART
